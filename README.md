@@ -8,6 +8,11 @@
 [![license](https://img.shields.io/github/license/him-steve/dsh-rem?label=license)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.x-4d6bfe)](https://github.com/deepseek-ai)
 
+## v0.3.2 新增（2026-12-11）
+
+- **纯文件版提示词打磨**：把插件版沉淀的保命纪律写进文件版——瞬时运行态不等于配置作废、改 L2 前先把旧条入 L3、精确值照抄不记过程垃圾、写入前去重；L1 保持 1750 B（上限 1800）。
+- **根文件版挂载更稳**：补全 、 等客户端入口；已有旧记忆说明时先去重合并，不盲目覆写。
+
 ## v0.3.1 新增（2026-12-11）
 
 - **一键提炼全部历史**：检测到未导入会话时，主按钮「✨ 一键提炼全部历史（N 个会话）」在后台按每批 5 个执行「导入 → 立即提炼落盘」；面板实时显示进度（X / Y 个会话 · 已沉淀 Z 条结论），可暂停。
@@ -30,11 +35,11 @@ dsh web
 
 或在 DSH 里让 AI 安装 `github:him-steve/dsh-rem`，或在插件市场搜索 `dsh-rem`。
 
-文件版（不需要插件）：下载 [`dsh-rem-v0.3.1-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.1/dsh-rem-v0.3.1-plain.zip)，把压缩包直接发给 AI，附一句：
+文件版（不需要插件）：下载 [`dsh-rem-v0.3.2-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.2/dsh-rem-v0.3.2-plain.zip)，把压缩包直接发给 AI，附一句：
 
 > 按 `README.md` 的「AI 自动接入规范」把这套记忆装到当前工作区。
 
-Agent 自行取文件、复制 `memory/`、挂载规则入口（`AGENTS.md` > `CLAUDE.md` > `.cursorrules` > `.windsurfrules`）、读取 `L1_CORE_MEMORY.md` 并回报路径。任何能读写文件的 AI 工具均可使用；作者仅在 DSH 上实测。
+Agent 自行取文件、复制 `memory/`、挂载规则入口（`AGENTS.md` > `CLAUDE.md` > `.cursorrules` > `.windsurfrules` > `GEMINI.md` > `.github/copilot-instructions.md`）、读取 `L1_CORE_MEMORY.md` 并回报路径。任何能读写文件的 AI 工具均可使用；作者仅在 DSH 上实测。
 
 ## 解决什么
 

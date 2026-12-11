@@ -25,8 +25,9 @@ Execute in order. The files may arrive as a directory, an archive or attachments
    - Present: fill in only the missing layer files (`L0`–`L3`, `recall_map.json`, `temp_new_memory.log`); do not overwrite existing data.
 
 3. **Mount the rule entry**
-   Detect the workspace rule file by priority: `AGENTS.md` > `CLAUDE.md` > `.cursorrules` > `.windsurfrules`.
+   Detect the workspace rule file by priority: `AGENTS.md` > `CLAUDE.md` > `.cursorrules` > `.windsurfrules` > `GEMINI.md` > `.github/copilot-instructions.md`. For client-specific files, match the section name used by that client (e.g. the `## 记忆` heading is `## Memory` for an English rule file; keep the client's own section naming).
    - File exists without a memory section: append the `## 记忆` section from `AGENTS.sample.md` to the end of the file; never overwrite existing rules.
+   - The workspace already documents memory rules: keep the valid rules, de-duplicate against this spec, and never blindly overwrite.
    - No rule file at all: create `AGENTS.md` from `AGENTS.sample.md` (other clients use their own filename).
 
 4. **Load the constraints and report**
@@ -55,10 +56,10 @@ Execute in order. The files may arrive as a directory, an archive or attachments
 
 The plugin edition (`dsh-rem`) additionally provides, all requiring code:
 
-- Automatic export of session logs as raw text (jsonl and zstd parsing, incremental per session)
-- A panel: layer sizes, buffer progress, last tidy-up, one-click packing
-- Tidy-up prompts once thresholds are reached (written where the model reads every turn)
-- Automatic generation of snapshot, self-check and timer scripts on first run
+- A minimal Web panel: layer sizes, buffer progress, last tidy-up, one-click tidy and snapshot rollback
+- Lossless per-turn raw sessions in `L3_RAW/` (automatic capture, no detail dropped)
+- Background auto tidy (threshold, cooldown, child-process isolation) and resumable "distil history"
+- Tool-level hard guards: write protection for L1/L2/L3/AGENTS, sha256 snapshots, 20% shrink circuit breaker
 
 The plain-file edition omits these and relies on the rules in `L1_CORE_MEMORY.md`. It depends on no plugin and no platform, and can be moved wholesale.
 

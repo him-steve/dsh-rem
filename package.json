@@ -1,6 +1,6 @@
 {
   "name": "dsh-rem",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "scripts": {
     "make-plain": "node tools/make-plain.mjs",
     "test": "node test/run-all.mjs",
