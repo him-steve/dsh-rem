@@ -336,14 +336,11 @@ function tpl(cfg, name) {
 
 // ── 铁律：核心结构不许被改坏 ─────────────────────────────────────────
 //
-// 用户是自己的老板，想改 L1 就改——但这几样东西一没了，整套记忆就失能：
-// 没有「记忆怎么用」= 模型不知道去查；没有硬边界 = 什么都敢干。
-// 所以代码兜底：status 报红、整理拒绝执行、每次变化留一份历史版本。
+// L1 是用户自留地：人设与偏好由用户完全自主定义，可随时改写或清空。
+// 记忆路由与安全护栏不再依赖 L1 正文——它们收敛在 AGENTS 契约与影子内核里
+// （插件 index.js 的 memory-kernel 注入），所以这里不再强制 L1 必须有固定章节。
 
-const L1_REQUIRED = [
-  { key: '## 记忆怎么用', why: '模型靠这一节知道该去查记忆、怎么记、怎么整理' },
-  { key: '## 硬边界', why: '这一节没了，删数据/花钱/开公网就没人拦了' },
-]
+const L1_REQUIRED = []
 
 const L1_HASH_FILE = '.l1-hash'
 
@@ -830,7 +827,7 @@ export function doctor({ root, cfg = {} } = {}) {
   const block = ag === null ? null : agentsBlock(ag)
   add(block !== null, 'AGENTS.md 有记忆段', block === null ? '没有——跑 `mem.mjs build`' : '已镜像')
   if (block !== null && l1 !== null) {
-    const same = norm(stripComments(stripDreamReminder(stripOnboarding(block)))) === norm(l1)
+    const same = norm(stripComments(stripDreamReminder(stripOnboarding(block)))) === norm(stripComments(l1))
     add(same, 'AGENTS.md 与 L1 同步', same ? '一致' : '不一致——跑 `mem.mjs build`')
   }
   add(readIfExists(p(dir, FILES.l2)) !== null, 'L2 存在', '')
@@ -1618,7 +1615,7 @@ export function init({ root, cfg = {} } = {}) {
     const curAgents = readIfExists(agentsFile)
     const l1Text = readIfExists(p(dir, FILES.l1)) || ''
     const blockNow = agentsBlock(curAgents)
-    if (curAgents !== null && blockNow !== null && norm(stripComments(stripDreamReminder(stripOnboarding(blockNow)))) !== norm(l1Text)) {
+    if (curAgents !== null && blockNow !== null && norm(stripComments(stripDreamReminder(stripOnboarding(blockNow)))) !== norm(stripComments(l1Text))) {
       agents = { action: 'stale', file: agentsFile }
     } else {
       agents = build({ root, cfg })

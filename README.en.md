@@ -8,7 +8,7 @@ Layered memory for DSH: a few Markdown files in the workspace, about 1.4 KB inje
 [![license](https://img.shields.io/github/license/him-steve/dsh-rem?label=license)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.x-4d6bfe)](https://github.com/deepseek-ai)
 
-## What's new in v0.3.2 (2026-12-11)
+## What's new in v0.3.3 (2026-12-11)
 
 - **Plain-file prompt polish**: the safety discipline proven in the plugin edition is now part of the plain files -- transient runtime state never invalidates configuration, always append the old L2 line to L3 before editing L2, copy exact values and skip process noise, de-duplicate before writing. L1 stays at 1750 B (limit 1800).
 - **More reliable rule mounting**: adds  and  (plus a note on matching each client's section name). If older memory rules already exist, merge and de-duplicate instead of overwriting.
@@ -35,7 +35,7 @@ dsh web
 
 Or ask the AI inside DSH to install `github:him-steve/dsh-rem`, or search `dsh-rem` in the plugin market.
 
-Plain-file edition (no plugin): download [`dsh-rem-v0.3.2-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.2/dsh-rem-v0.3.2-plain.zip) and send the archive to an AI with:
+Plain-file edition (no plugin): download [`dsh-rem-v0.3.3-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.3/dsh-rem-v0.3.3-plain.zip) and send the archive to an AI with:
 
 > Follow the "AI auto-install protocol" in `README.md` and install this memory into the current workspace.
 

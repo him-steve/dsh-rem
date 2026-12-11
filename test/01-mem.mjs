@@ -82,7 +82,7 @@ const c1 = mem.commit({
   root: ROOT,
   digest: d1.buffer.digest,
   l3Summary: '- 结论：NAS 是 home-nas\n- 理由：主人口述\n- 后果：未登录核实',
-  l2Append: [{ section: '## 二、设备与环境', lines: ['- 家用 NAS：home-nas / 192.0.2.10'] }],
+  l2Append: [{ section: '## 二、环境与外部依赖', lines: ['- 家用 NAS：home-nas / 192.0.2.10'] }],
 })
 ok('commit 成功', c1.ok === true)
 ok('L3 有整理', fs.readFileSync(path.join(ROOT,'memory','L3_ARCHIVE_MEMORY.md'),'utf8').includes('整理'))

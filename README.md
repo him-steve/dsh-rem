@@ -8,7 +8,7 @@
 [![license](https://img.shields.io/github/license/him-steve/dsh-rem?label=license)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.x-4d6bfe)](https://github.com/deepseek-ai)
 
-## v0.3.2 新增（2026-12-11）
+## v0.3.3 新增（2026-12-11）
 
 - **纯文件版提示词打磨**：把插件版沉淀的保命纪律写进文件版——瞬时运行态不等于配置作废、改 L2 前先把旧条入 L3、精确值照抄不记过程垃圾、写入前去重；L1 保持 1750 B（上限 1800）。
 - **根文件版挂载更稳**：补全 、 等客户端入口；已有旧记忆说明时先去重合并，不盲目覆写。
@@ -35,7 +35,7 @@ dsh web
 
 或在 DSH 里让 AI 安装 `github:him-steve/dsh-rem`，或在插件市场搜索 `dsh-rem`。
 
-文件版（不需要插件）：下载 [`dsh-rem-v0.3.2-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.2/dsh-rem-v0.3.2-plain.zip)，把压缩包直接发给 AI，附一句：
+文件版（不需要插件）：下载 [`dsh-rem-v0.3.3-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.3/dsh-rem-v0.3.3-plain.zip)，把压缩包直接发给 AI，附一句：
 
 > 按 `README.md` 的「AI 自动接入规范」把这套记忆装到当前工作区。
 

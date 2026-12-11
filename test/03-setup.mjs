@@ -62,7 +62,7 @@ ok('提示里只提扫描这一项', /⏳ 全量扫描/.test(mid) && !/⏳ 打�
 mem.markOnboarding({ root, patch: { fullScan: 'done', scanNeeded: true } })
 mem.completeOnboarding({ root })
 ok('提示摘掉了', !String(mem.readIfExists(path.join(root, 'AGENTS.md'))).includes('记忆还没装完'))
-ok('L1 还在', String(mem.readIfExists(path.join(root, 'AGENTS.md'))).includes('记忆怎么用'))
+ok('L1 还在', String(mem.readIfExists(path.join(root, 'AGENTS.md'))).includes('工作区人设与偏好'))
 
 console.log('[6] 产物自检：脚本文件被删 → 状态回退')
 mem.markOnboarding({ root, patch: { steps: { tick: 'done' } } })

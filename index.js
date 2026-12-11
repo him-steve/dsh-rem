@@ -205,10 +205,18 @@ export function apply(ctx, config) {
       const NL = String.fromCharCode(10, 10)
       const readL1 = () => [readIf(P.globalL1), readIf(P.l1)].filter(Boolean).join(NL)
       const sidOf = (x) => (x && x.session && x.session.id) || null
+      // 影子内核：机器架构约束隐式常驻（不可见、不占用户 L1 预算）
+      const KERNEL_RULES = [
+        '[Memory Substrate Kernel]',
+        '- 路由: L1(用户偏好) | L2(长期知识) | L3(历史归档) | L3_RAW(原文).',
+        '- 护栏: 瞬时不可达≠配置失效; 淘汰旧事须先归档L3再局部改L2; 严禁整文件覆写L2; 未检出则声明未知不推测.',
+      ].join('\n')
       let section = null
       const syncSection = () => {
         let text = ''
         try { text = readL1() } catch { return }
+        // 影子内核：机器架构约束隐式常驻（不可见，也不写进用户 L1 文件）
+        if (text) text = `${KERNEL_RULES}\n\n${text}`
         if (section !== null && section.text === text) return
         if (section && typeof section.dispose === 'function') { try { section.dispose() } catch { /* disposed */ } }
         section = { text, dispose: null }
