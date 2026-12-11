@@ -8,7 +8,12 @@ Layered memory for DSH: a few Markdown files in the workspace, about 1.4 KB inje
 [![license](https://img.shields.io/github/license/him-steve/dsh-rem?label=license)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.x-4d6bfe)](https://github.com/deepseek-ai)
 
-## New in v0.3.0 (2026-12-11)
+## New in v0.3.1 (2026-12-11)
+
+- **One-click full history distillation**: when unimported sessions exist, a single "Distill all history (N sessions)" button runs batches of five in the background (import -> distill immediately), with live progress and pause.
+- **Resume after restart**: progress lives in `memory/.onboard-job.json`, so closing the window or restarting DSH silently continues from the breakpoint. LLM credentials are validated first: no key means a clear prompt, never an empty run.
+
+## v0.3.0 (2026-12-11)
 
 - **Idempotent cold start**: a fresh workspace gets L0/L1/L2/L3/GLOBAL_L1/recall_map.json from bundled templates on first load, first tool call, or first panel open. Existing files are never overwritten.
 - **Batched history import**: if you had many DSH sessions before installing, the panel shows a hint only when unimported sessions remain. One click imports 5 sessions: raw transcript into `L3_RAW/`, one compact summary per session into the buffer, then the normal dream flow files facts into L2.
@@ -25,7 +30,7 @@ dsh web
 
 Or ask the AI inside DSH to install `github:him-steve/dsh-rem`, or search `dsh-rem` in the plugin market.
 
-Plain-file edition (no plugin): download [`dsh-rem-v0.3.0-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.0/dsh-rem-v0.3.0-plain.zip) and send the archive to an AI with:
+Plain-file edition (no plugin): download [`dsh-rem-v0.3.1-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.1/dsh-rem-v0.3.1-plain.zip) and send the archive to an AI with:
 
 > Follow the "AI auto-install protocol" in `README.md` and install this memory into the current workspace.
 
@@ -133,7 +138,7 @@ Machine: Windows 11, DSH 0.2.x, DeepSeek-V4.1-Flash.
 - After warm-up: 137–290 input tokens per turn, 98.7–99.4% cache hit
 - Whole session: 95.6% (first two turns are cold)
 - Baseline without the plugin: 96 sessions, 99.0% hit
-- Regression: 31 suites, 544 assertions, all passing; chaos: 11 rounds, 90 destructive cases, 0 failures
+- Regression: 34 suites, 647 assertions, all passing; chaos: 11 rounds, 90 destructive cases, 0 failures
 
 ## What it does not do
 

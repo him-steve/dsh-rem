@@ -10,7 +10,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useState, useEffect, useCallback } = React
+    const { useState, useEffect, useCallback, useRef } = React
 
     const C = {
       panel: 'rgba(14,18,28,.97)',
@@ -276,8 +276,44 @@ window.__ModuleLoader__.load({
       const runOnboard = async () => {
         const r = await act('onboard', () => api('onboard', { method: 'POST', body: { maxSessions: 5 } }))
         if (r) {
-          setOnboard(r)
+          setOnboard((prev) => Object.assign({}, prev || {}, r))
           say('已导入 ' + r.imported + ' 个历史会话' + (r.remaining ? '，剩余 ' + r.remaining + ' 个' : '，历史会话已全部导入'))
+        }
+      }
+
+      const job = (onboard && onboard.job) || null
+      const jobRunning = Boolean(job && job.active && job.state === 'running')
+      const jobError = Boolean(job && job.state === 'error')
+      const onboardRemaining = Number(onboard && onboard.remaining) || 0
+      const prevJob = useRef(null)
+      useEffect(() => {
+        if (!jobRunning) return undefined
+        const t = setInterval(() => { api('onboard').then((r) => setOnboard(r)).catch(() => {}) }, 2000)
+        return () => clearInterval(t)
+      }, [jobRunning])
+      useEffect(() => {
+        const s = job && job.state
+        const was = prevJob.current
+        prevJob.current = s
+        if (was === 'running' && s === 'done') {
+          say('历史提炼完成：共 ' + (job.processed || 0) + ' 个会话，沉淀 ' + (job.distilledOps || 0) + ' 条结论', 'ok')
+          reload()
+        }
+      }, [job && job.state])
+
+      const runAuto = async () => {
+        const r = await act('auto', () => api('onboard', { method: 'POST', body: { mode: 'auto', batchSize: 5 } }))
+        if (r) {
+          setOnboard((prev) => Object.assign({}, prev || {}, { job: r.job }))
+          if (!r.ok) say(r.error || '启动失败', 'error')
+          else say('已开始后台分批提炼；关掉窗口或重启也会断点续跑', 'ok')
+        }
+      }
+      const runPause = async () => {
+        const r = await act('pause', () => api('onboard', { method: 'POST', body: { mode: 'pause' } }))
+        if (r) {
+          setOnboard((prev) => Object.assign({}, prev || {}, { job: r.job }))
+          say('已暂停；当前批落盘后停止', 'ok')
         }
       }
 
@@ -340,15 +376,37 @@ window.__ModuleLoader__.load({
             if (r) say('快照完成：' + r.stamp)
           })),
 
-        // 冷启动：只在还有历史会话没导入时出现；remaining=0 时整条隐藏
-        (onboard && Number(onboard.remaining) > 0)
-          ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 10, background: 'rgba(183,148,244,.06)', border: '1px solid rgba(183,148,244,.25)', fontSize: 12, color: C.fg2 } },
-            h('span', { style: { flex: 1 } }, '发现 ' + onboard.remaining + ' 个历史会话还没导入（已导入会分批记住，不占对话上下文）'),
-            h('button', {
-              className: 'ml5-btn', disabled: busy === 'onboard', onClick: busy === 'onboard' ? undefined : runOnboard,
-              style: { padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(183,148,244,.35)', background: 'rgba(183,148,244,.12)', color: C.violet, fontSize: 12, whiteSpace: 'nowrap', opacity: busy === 'onboard' ? 0.6 : 1 },
-            }, busy === 'onboard' ? '导入中…' : '导入一批（5 个会话）'))
-          : null,
+        // 冷启动：后台提炼中 / 中断可续 / 待导入（全部完成后整块隐藏）
+        jobRunning
+          ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8, padding: '11px 12px', borderRadius: 10, background: 'rgba(183,148,244,.06)', border: '1px solid rgba(183,148,244,.25)', fontSize: 12, color: C.fg2 } },
+            h('div', null, '正在后台分批提炼：' + (job.processed || 0) + ' / ' + (job.total || onboardRemaining) + ' 个会话 · 已沉淀 ' + (job.distilledOps || 0) + ' 条结论'),
+            h('div', { style: { height: 4, borderRadius: 4, background: 'rgba(255,255,255,.08)', overflow: 'hidden' } },
+              h('div', { style: { width: Math.min(100, Math.round(((job.processed || 0) / Math.max(1, job.total || onboardRemaining || 1)) * 100)) + '%', height: '100%', background: C.violet, borderRadius: 4 } })),
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+              h('span', { style: { flex: 1, fontSize: 11.5, color: C.fg3 } }, '关掉窗口或重启也会断点续传'),
+              h('button', {
+                className: 'ml5-btn', disabled: busy === 'pause', onClick: busy === 'pause' ? undefined : runPause,
+                style: { padding: '5px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,.15)', background: 'rgba(255,255,255,.04)', color: C.fg2, fontSize: 11.5, opacity: busy === 'pause' ? 0.6 : 1 },
+              }, busy === 'pause' ? '暂停中…' : '暂停')))
+          : (jobError || (job && job.state === 'paused'))
+            ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 10, background: 'rgba(246,173,85,.06)', border: '1px solid rgba(246,173,85,.25)', fontSize: 12, color: C.amber } },
+              h('span', { style: { flex: 1, whiteSpace: 'normal', wordBreak: 'break-word' } }, jobError ? '提炼中断：' + (job.error || '未知错误') : '已暂停：' + (job.processed || 0) + ' / ' + (job.total || 0) + ' 个会话，已沉淀 ' + (job.distilledOps || 0) + ' 条'),
+              h('button', {
+                className: 'ml5-btn', disabled: busy === 'auto', onClick: busy === 'auto' ? undefined : runAuto,
+                style: { padding: '5px 10px', borderRadius: 8, border: '1px solid rgba(246,173,85,.35)', background: 'rgba(246,173,85,.10)', color: C.amber, fontSize: 11.5, whiteSpace: 'nowrap', opacity: busy === 'auto' ? 0.6 : 1 },
+              }, busy === 'auto' ? '启动中…' : '继续未完成整理'))
+            : (onboardRemaining > 0
+              ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', borderRadius: 10, background: 'rgba(183,148,244,.06)', border: '1px solid rgba(183,148,244,.25)', fontSize: 12, color: C.fg2, flexWrap: 'wrap' } },
+                h('span', { style: { flex: 1, minWidth: 160 } }, '发现 ' + onboardRemaining + ' 个历史会话还没导入（分批提炼，不占对话上下文）'),
+                h('button', {
+                  className: 'ml5-btn', disabled: busy === 'auto', onClick: busy === 'auto' ? undefined : runAuto,
+                  style: { padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(183,148,244,.45)', background: 'rgba(183,148,244,.16)', color: C.violet, fontSize: 12, whiteSpace: 'nowrap', opacity: busy === 'auto' ? 0.6 : 1 },
+                }, busy === 'auto' ? '启动中…' : '✨ 一键提炼全部历史（' + onboardRemaining + ' 个会话）'),
+                h('button', {
+                  className: 'ml5-btn', disabled: busy === 'onboard', onClick: busy === 'onboard' ? undefined : runOnboard,
+                  style: { padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,.14)', background: 'rgba(255,255,255,.03)', color: C.fg2, fontSize: 11.5, whiteSpace: 'nowrap', opacity: busy === 'onboard' ? 0.6 : 1 },
+                }, busy === 'onboard' ? '导入中…' : '只导 5 个'))
+              : null),
 
         // 本次整理战报：常驻到手动关闭，不靠 3 秒 Toast
         report ? h(DreamReport, { report, onClose: () => setReport(null) }) : null,

@@ -516,6 +516,36 @@ function readLockHolder(lock) {
   return null
 }
 
+const asyncSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * 异步抢锁：与 store.acquireLock 同一套磁盘语义（wx 独占创建 + {pid,at}，过期可抢占），
+ * 但等待用 await setTimeout 轮询而不是 Atomics.wait —— 后台微批跑在 Node 事件循环里，
+ * 同步死等会卡住 HTTP 与 UI。等待期间响应暂停标记：返回 null 表示已暂停，调用方优雅退出。
+ */
+async function acquireLockAsync(lockPath, { timeoutMs = 60000, staleMs = AUTO_DREAM_LOCK_STALE_MS } = {}) {
+  ensureDir(path.dirname(lockPath))
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    if (onboardPaused) return null
+    try {
+      const fd = fs.openSync(lockPath, 'wx')
+      fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() }))
+      fs.closeSync(fd)
+      return () => { try { fs.unlinkSync(lockPath) } catch { /* already gone */ } }
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err
+      const holder = readLockHolder(lockPath)
+      if (!holder || Date.now() - Number(holder.at) > staleMs) {
+        try { fs.unlinkSync(lockPath) } catch { /* raced */ }
+        continue
+      }
+      if (Date.now() > deadline) throw new Error('onboard lock busy: another 整理 is still running')
+      await asyncSleep(300)
+    }
+  }
+}
+
 /**
  * 无感自动整理：门槛 + 冷却 + 锁 + 防递归。返回对象里 `started` 为 true 时
  * 后台 promise 正在跑，调用方不要 await（绝不阻塞对话）。
@@ -740,4 +770,162 @@ export function importBatch(root, cfg = {}, { sessionsDir, maxSessions = 5 } = {
     ok: true, sessionsDir: dir, imported: imported.length, sessions: imported, skipped: skipped.length,
     remaining: after.remaining, total: after.total, ledger: after.ledger,
   }
+}
+
+/* ---------- 一键全量微批提炼：进度落盘 + 断点续跑 ---------- */
+
+const ONBOARD_DEFAULT_BATCH = 5
+let onboardPaused = false
+let onboardRunning = false
+
+const emptyJob = () => ({
+  active: false, state: 'idle', total: 0, processed: 0, distilledOps: 0,
+  startedAt: null, updatedAt: null, error: null,
+})
+
+export function readOnboardJob(root, cfg = {}) {
+  const P = p(root, cfg)
+  try {
+    const o = JSON.parse(readIf(path.join(P.dir, '.onboard-job.json')) || 'null')
+    if (o && typeof o === 'object') return { ...emptyJob(), ...o }
+  } catch { /* 损坏按 idle 处理 */ }
+  return emptyJob()
+}
+
+function writeOnboardJob(root, cfg, patch) {
+  const P = p(root, cfg)
+  const next = { ...readOnboardJob(root, cfg), ...patch, updatedAt: new Date().toISOString() }
+  writeAtomic(path.join(P.dir, '.onboard-job.json'), JSON.stringify(next, null, 2))
+  return next
+}
+
+function hasApiKey(cfg = {}) {
+  if (cfg && cfg.apiKey) return true
+  try { return Boolean(resolveApiKey(cfg)) } catch { return false }
+}
+
+function importLeft(root, cfg) {
+  const P = p(root, cfg)
+  const f = path.join(P.buffer, 'import.jsonl')
+  try { return readJsonl(f).length } catch { return 0 }
+}
+
+/**
+ * 后台微批提炼：每批最多 batchSize 个会话，importBatch 后立刻 dreamRun 落盘。
+ * 每批独占 .auto-dream.lock（与无感整理共用）；批间检查暂停标记，状态写 .onboard-job.json。
+ */
+async function runOnboardLoop(root, cfg = {}, { sessionsDir, batchSize = ONBOARD_DEFAULT_BATCH, maxBatches = 0 } = {}) {
+  onboardRunning = true
+  onboardPaused = false
+  const P = p(root, cfg)
+  const dir = sessionsDir ? path.resolve(sessionsDir) : sessionsRoot(cfg)
+  const dreamCfg = { ...cfg, autoApply: true }
+  let batches = 0
+  try {
+    for (;;) {
+      if (onboardPaused) { writeOnboardJob(root, cfg, { active: false, state: 'paused' }); return }
+      if (maxBatches && batches >= maxBatches) return // 仅测试用：模拟进程中断，保持 running 现场
+      let release = null
+      try {
+        release = await acquireLockAsync(path.join(P.dir, '.auto-dream.lock'))
+      } catch (err) {
+        writeOnboardJob(root, cfg, { active: false, state: 'error', error: '另一个整理任务正在运行，已安全停止' })
+        return
+      }
+      if (!release) { writeOnboardJob(root, cfg, { active: false, state: 'paused' }); return }
+      try {
+        let leftover = importLeft(root, cfg)
+        if (leftover > 0) {
+          const r = await dreamRun({ root, cfg: dreamCfg, ...(cfg && cfg.llm ? { llm: cfg.llm } : {}) })
+          const ops = (r && r.ops) || []
+          leftover = 0
+          writeOnboardJob(root, cfg, {
+            active: true, state: 'running',
+            distilledOps: Number(readOnboardJob(root, cfg).distilledOps || 0) + ops.length,
+          })
+        }
+        const batch = importBatch(root, cfg, { sessionsDir: dir, maxSessions: batchSize })
+        if (!batch.imported) {
+          if (leftover === 0) {
+            writeOnboardJob(root, cfg, { active: false, state: 'done', processed: Number(readOnboardJob(root, cfg).processed || 0) })
+            return
+          }
+          continue
+        }
+        const r = await dreamRun({ root, cfg: dreamCfg, ...(cfg && cfg.llm ? { llm: cfg.llm } : {}) })
+        const ops = (r && r.ops) || []
+        batches += 1
+        const cur = readOnboardJob(root, cfg)
+        const next = {
+          processed: Number(cur.processed || 0) + batch.imported,
+          distilledOps: Number(cur.distilledOps || 0) + ops.length,
+        }
+        // 本批落盘过程中用户点了暂停：进度照记，但状态保持 paused，绝不覆盖成 running。
+        if (onboardPaused) { writeOnboardJob(root, cfg, { ...next, active: false, state: 'paused' }); return }
+        writeOnboardJob(root, cfg, { active: true, state: 'running', ...next })
+      } finally {
+        try { release() } catch { /* already gone */ }
+      }
+    }
+  } catch (err) {
+    writeOnboardJob(root, cfg, { active: false, state: 'error', error: String((err && err.message) || err) })
+  } finally {
+    onboardRunning = false
+  }
+}
+
+/**
+ * 异步启动一键提炼：立即返回 job 快照，循环在后台跑。
+ * 前置必须能拿到 LLM 凭据，否则直接拒绝——绝不空跑生成一堆垃圾提案。
+ */
+export function startOnboardJob(root, cfg = {}, { sessionsDir, batchSize = ONBOARD_DEFAULT_BATCH, maxBatches = 0, resume = false } = {}) {
+  if (process.env.DSH_MEMORY_LAYERS_CHILD === '1') return { ok: true, skipped: 'child', job: readOnboardJob(root, cfg) }
+  if (!hasApiKey(cfg)) {
+    return {
+      ok: false,
+      error: '没有可用的 LLM 凭据：请先配置 DEEPSEEK_API_KEY 或 ~/.dsh/.credentials.yaml，再一键提炼历史',
+      job: readOnboardJob(root, cfg),
+    }
+  }
+  if (onboardRunning) return { ok: false, error: '已有提炼任务在运行', job: readOnboardJob(root, cfg) }
+  ensureMemoryInit(root, cfg)
+  const dir = sessionsDir ? path.resolve(sessionsDir) : sessionsRoot(cfg)
+  // 用调用方实际传入的 sessionsDir 统计，而不是 scanOnboarding 默认目录（自定义目录时总数会算错）。
+  const scan = archive.scanState({ root, sessionsDir: dir })
+  const prev = readOnboardJob(root, cfg)
+  // 暂停/报错/崩溃后续跑：只要已有进度就接着累加，绝不把 processed / distilledOps / startedAt 清零。
+  const resumable = prev.state === 'running' || prev.state === 'paused' || prev.state === 'error'
+  const keep = resumable && Number(prev.processed) > 0
+  const total = Number(scan.total) || Number(prev.total) || 0
+  onboardPaused = false
+  const job = writeOnboardJob(root, cfg, {
+    active: true, state: 'running', total, processed: keep ? Number(prev.processed) : 0,
+    distilledOps: keep ? Number(prev.distilledOps || 0) : 0,
+    startedAt: keep && prev.startedAt ? prev.startedAt : new Date().toISOString(), error: null,
+  })
+  const promise = runOnboardLoop(root, cfg, { sessionsDir: dir, batchSize, maxBatches })
+  return { ok: true, job, promise }
+}
+
+export function pauseOnboardJob(root, cfg = {}) {
+  onboardPaused = true
+  return writeOnboardJob(root, cfg, { active: false, state: 'paused' })
+}
+
+/**
+ * 重启无感续跑：上次是 running 且锁空闲时，后台静默接着跑剩余批次。
+ * paused / error / done 一律不自动恢复，交给面板按钮。
+ */
+export function resumeOnboardIfNeeded(root, cfg = {}) {
+  if (process.env.DSH_MEMORY_LAYERS_CHILD === '1') return { ok: true, skipped: 'child' }
+  const job = readOnboardJob(root, cfg)
+  if (!job.active || job.state !== 'running') return { ok: true, skipped: 'not-running', job }
+  if (onboardRunning) return { ok: true, skipped: 'already-running', job }
+  const P = p(root, cfg)
+  const lock = path.join(P.dir, '.auto-dream.lock')
+  if (fs.existsSync(lock)) {
+    const holder = readLockHolder(lock)
+    if (holder && Date.now() - Number(holder.at) < AUTO_DREAM_LOCK_STALE_MS) return { ok: true, skipped: 'locked', job }
+  }
+  return startOnboardJob(root, cfg, { resume: true })
 }

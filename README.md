@@ -8,7 +8,12 @@
 [![license](https://img.shields.io/github/license/him-steve/dsh-rem?label=license)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.x-4d6bfe)](https://github.com/deepseek-ai)
 
-## v0.3.0 新增（2026-12-11）
+## v0.3.1 新增（2026-12-11）
+
+- **一键提炼全部历史**：检测到未导入会话时，主按钮「✨ 一键提炼全部历史（N 个会话）」在后台按每批 5 个执行「导入 → 立即提炼落盘」；面板实时显示进度（X / Y 个会话 · 已沉淀 Z 条结论），可暂停。
+- **重启自动续跑**：进度写入 `memory/.onboard-job.json`，关掉窗口或重启 DSH 后自动从断点静默接续；先校验 LLM 凭据，没配 key 直接提示，绝不空跑生成垃圾提案。
+
+## v0.3.0（2026-12-11）
 
 - **冷启动自动建库**：新工作区首次加载、首次调用工具或打开面板时，自动从内置模板补齐 L0/L1/L2/L3/GLOBAL_L1/recall_map.json；已有文件绝不覆盖，老用户无感。
 - **历史会话分批导入**：装了插件才发现「以前聊过很多」也不慌。面板只在检测到未导入会话时显示提示条，点一次导入 5 个会话：原文进 `L3_RAW/`，每个会话一条紧凑摘要进缓冲，随后照常整理进 L2。
@@ -25,7 +30,7 @@ dsh web
 
 或在 DSH 里让 AI 安装 `github:him-steve/dsh-rem`，或在插件市场搜索 `dsh-rem`。
 
-文件版（不需要插件）：下载 [`dsh-rem-v0.3.0-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.0/dsh-rem-v0.3.0-plain.zip)，把压缩包直接发给 AI，附一句：
+文件版（不需要插件）：下载 [`dsh-rem-v0.3.1-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.1/dsh-rem-v0.3.1-plain.zip)，把压缩包直接发给 AI，附一句：
 
 > 按 `README.md` 的「AI 自动接入规范」把这套记忆装到当前工作区。
 
@@ -133,7 +138,7 @@ node src/cli.mjs dream --root <工作区>
 - 稳定后每轮输入 137–290 token，缓存命中 98.7–99.4%
 - 同会话整体命中 95.6%（前两轮为冷启动）
 - 无插件基线：96 个会话，命中 99.0%
-- 回归：31 套、544 条断言全部通过；混沌测试 11 轮、90 项破坏性用例，0 失败
+- 回归：34 套、647 条断言全部通过；混沌测试 11 轮、90 项破坏性用例，0 失败
 
 ## 它做不到
 

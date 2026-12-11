@@ -39,6 +39,8 @@ function rootOf(args, exec) {
 /** 幂等补骨架：首次装插件、首次工具调用、首次面板 status 都会走到这里。 */
 function warm(root) {
   try { service.ensureMemoryInit(root, CFG) } catch { /* skeleton best-effort */ }
+  // 上次「一键提炼」被关窗口/崩溃打断：挂载时静默续跑（锁忙时自动跳过）。
+  try { service.resumeOnboardIfNeeded(root, CFG) } catch { /* resume best-effort */ }
 }
 
 const defineTool = (definition) => ({
