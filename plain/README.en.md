@@ -26,7 +26,7 @@ Execute in order. The files may arrive as a directory, an archive or attachments
 
 3. **Mount the rule entry**
    Detect the workspace rule file by priority: `AGENTS.md` > `CLAUDE.md` > `.cursorrules` > `.windsurfrules` > `GEMINI.md` > `.github/copilot-instructions.md`. For client-specific files, match the section name used by that client (e.g. the `## 记忆` heading is `## Memory` for an English rule file; keep the client's own section naming).
-   - File exists without a memory section: append the `## 记忆` section from `AGENTS.sample.md` to the end of the file; never overwrite existing rules.
+   - File exists without a memory contract: append the `## 记忆系统维护契约（AI 必读）` section from `AGENTS.sample.md` to the end of the file; never overwrite existing rules.
    - The workspace already documents memory rules: keep the valid rules, de-duplicate against this spec, and never blindly overwrite.
    - No rule file at all: create `AGENTS.md` from `AGENTS.sample.md` (other clients use their own filename).
 

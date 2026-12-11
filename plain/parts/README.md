@@ -26,7 +26,7 @@
 
 3. **挂载规则入口**
    按优先级检测工作区规则文件：`AGENTS.md` > `CLAUDE.md` > `.cursorrules` > `.windsurfrules` > `GEMINI.md` > `.github/copilot-instructions.md`。
-   - 文件存在且不含记忆段：把 `AGENTS.sample.md` 的 `## 记忆` 段追加到文件末尾，不覆盖原有规则。
+   - 文件存在且不含记忆契约：把 `AGENTS.sample.md` 的 `## 记忆系统维护契约（AI 必读）` 整节追加到文件末尾，不覆盖原有规则。
    - 工作区已有旧记忆说明：保留其中有效规则并与本规范去重合并，不要盲目覆写。
    - 无任何规则文件：从 `AGENTS.sample.md` 创建 `AGENTS.md`（其他客户端按其约定命名）。
 
