@@ -90,6 +90,21 @@ Open the "Memory" tab at the top of a conversation. If there is no L1 yet, save 
 - "tidy now" generates a proposal immediately; "snapshot now" leaves a rollback point; individual snapshots can be restored from "time machine" in advanced settings;
 - with a DeepSeek API key configured, the background tidy-up can run on its own; without a key it only prepares the material list and calls no model.
 
+## History Distillation & Cold Start
+
+When dealing with large historical transcripts or existing project documents, this system refuses naive bulk-ingestion (which inevitably causes context overflow, API timeouts, or massive detail loss). Instead, it adopts two tailored philosophies:
+
+### 1. Plugin Edition (DSH Deep Integration): Micro-batch & Resumable
+- **Micro-batching**: During initial import or cold start, the plugin slices historical chats into micro-batches (5 sessions per batch), strictly preventing context window explosions or timeouts.
+- **Resumable Breakpoints**: Progress is tracked by an onboard task ledger (`memory/.onboard-job.json`). Feel free to close the app or restart; it picks up seamlessly without burning redundant tokens.
+- **Silent Daily Loop**: Live transcripts stream losslessly into `L3_RAW/`, and background consolidation triggers automatically when buffers hit the threshold.
+
+### 2. Plain-file Edition (No Plugin): Zero Daemon & Progressive Accumulation
+- **Zero Daemon**: No persistent background scripts, no silent snooping on past chats, and zero idle compute overhead.
+- **Progressive Accumulation (Recommended)**: No need to dig through ancient history. From day one, as the AI completes tasks, memories naturally accumulate into the buffer.
+- **Active On-demand Digestion**: To digest existing codebases or docs, simply instruct the agent:
+  > "Analyze the core architecture and documents in this workspace, extract key infrastructure/service/path facts into memory/temp_new_memory.log, and run a tidy-up."
+
 ## Tools and panel
 
 Four tools are registered:
