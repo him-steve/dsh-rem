@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Memory Layers",
+    "description": "Five-layer memory for your agent: ~200 tokens per turn to know who you are, everything else stays on disk until needed. The files are the product; the plugin is just a shell.",
+    "detail": "## What it fixes\n\nAgents forget. The usual fix is replaying the whole history every turn — expensive, and the context gets muddier as it grows.\n\nThis plugin splits memory by **cost of reading it**:\n\n- **L1 resident** (~1.4 KB by default, 1800-byte cap) — rules and navigation read every turn, ~500 tokens\n- **L2 knowledge** — read on demand, never injected, one fact per line\n- **L3 archive** — not resident, searched by keyword, written as conclusion + reason + time\n- **L3_RAW sources** — never deleted; when a summary drifts, go back to the original\n- **L0 scratchpad** — what you need today, never searched\n\n## How it works\n\n- Say \"remember: …\" → goes to a buffer\n- Say \"tidy up\" → the model consolidates the buffer into L2/L3 and clears it\n- Say \"look up …\" → searches memory only, without burning context\n- The **Memory** tab shows every layer's size, buffer count, and days since the last tidy-up\n\n## Why it lasts\n\nWhen the conversation ends the memory stays in `memory/` as plain files. Uninstall the plugin, switch platforms — `node memory/scripts/mem.mjs recall \"keyword\"` still works."
+  }
+}

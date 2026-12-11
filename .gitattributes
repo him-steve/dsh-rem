@@ -1,0 +1,4 @@
+# 仓库里文本统一 LF：L1 是按字节算预算的，CRLF 会让每行多 1 字节
+* text=auto eol=lf
+
+*.png binary

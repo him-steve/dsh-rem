@@ -1,0 +1,146 @@
+# dsh-rem
+
+Layered memory for DSH: a few Markdown files in the workspace, about 1.4 KB injected per turn, everything else retrieved on demand.
+
+[中文](README.md) | English
+
+[![release](https://img.shields.io/github/v/release/him-steve/dsh-rem?label=release)](https://github.com/him-steve/dsh-rem/releases)
+[![license](https://img.shields.io/github/license/him-steve/dsh-rem?label=license)](LICENSE)
+[![DSH](https://img.shields.io/badge/DSH-0.2.x-4d6bfe)](https://github.com/deepseek-ai)
+
+## Install
+
+Plugin:
+
+```
+dsh plugin --profile web add github:him-steve/dsh-rem
+dsh web
+```
+
+Or ask the AI inside DSH to install `github:him-steve/dsh-rem`, or search `dsh-rem` in the plugin market.
+
+Plain-file edition (no plugin): download [`dsh-rem-v0.2.0-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.2.0/dsh-rem-v0.2.0-plain.zip) and send the archive to an AI with:
+
+> Follow the "AI auto-install protocol" in `README.md` and install this memory into the current workspace.
+
+The agent extracts the archive, copies `memory/`, mounts the rule file (`AGENTS.md` > `CLAUDE.md` > `.cursorrules` > `.windsurfrules`), reads `L1_CORE_MEMORY.md` and reports the path. Works with any file-capable AI tool; only DSH has been tested by the author.
+
+## What it fixes
+
+Open a new conversation and the model does not remember the last one: the same background is explained again, settled decisions are recommended again.
+
+LLMs carry no cross-session state. Writing conclusions to files and injecting only the smallest necessary slice each turn is the whole of this plugin.
+
+## Structure
+
+| Layer | File | Enters context | Content |
+| --- | --- | --- | --- |
+| L1 resident | `memory/L1_CORE_MEMORY.md` | Every turn, 1800-byte cap | Retrieval order, write timing, identity, hard limits |
+| L2 knowledge | `memory/L2_KNOWLEDGE.md` | On retrieval | Devices, addresses, paths, account rules, decisions |
+| L3 archive | `memory/L3_ARCHIVE_MEMORY.md` | On retrieval | Events, past mistakes, reasons |
+| L3_RAW | `memory/L3_RAW/` | Never | Raw conversation text, append-only |
+| L0 scratchpad | `memory/L0_RECENT.md` | Last two weeks | Same-day items |
+
+`AGENTS.md` is the file the model actually reads every turn. The plain-file edition mirrors L1 into it with `mem.mjs build`; the plugin maintains L1 itself through the panel and the tidy-up flow.
+
+### Synonym hooks
+
+`memory/recall_map.json` groups terms that mean the same thing. A hit on any member retrieves the whole group: asking "pve" reaches an entry that only says `192.0.2.20`.
+
+### Global layer
+
+`memory/GLOBAL_L1_CORE.md` is injected together with L1 under the same 1800-byte budget; put rules that hold across projects there. The panel's core-instructions editor has a GLOBAL tab.
+
+## Usage
+
+| Phrase | Action |
+| --- | --- |
+| remember: … | Appends to the buffer, no context cost |
+| look up … | Searches L2/L3 after synonym expansion |
+| tidy up / tidy memory | Distils buffer and unprocessed raw text into L2/L3 |
+| full scan | Imports past sessions into `L3_RAW`, then distils in batches |
+| import my previous memory | Reads existing AGENTS.md / CLAUDE.md and maps it into layers |
+| pack | Exports a single Markdown memory pack |
+
+Continuing work in a new window: start with "check the records first"; before closing a long conversation, write progress to L0.
+
+Conversations are collected into the buffer automatically after redaction; when the buffer crosses the threshold a proposal is generated for review, and nothing lands until it is accepted. Hand-written conclusions go straight to the buffer with `memory_append`.
+
+## First run
+
+Open the "Memory" tab at the top of a conversation. If there is no L1 yet, save once from "core instructions" and the files under `memory/` are created as needed. After that:
+
+- normal conversation is collected automatically (conclusions and decisions only, secrets redacted);
+- "tidy now" generates a proposal immediately; "snapshot now" leaves a rollback point; individual snapshots can be restored from "time machine" in advanced settings;
+- with a DeepSeek API key configured, the background tidy-up can run on its own; without a key it only prepares the material list and calls no model.
+
+## Tools and panel
+
+Four tools are registered:
+
+| Tool | Purpose |
+| --- | --- |
+| `memory_status` | Layer sizes, L1 budget, buffer count, pending proposals |
+| `memory_append` | Writes one distilled conclusion to the buffer |
+| `memory_recall` | Keyword search over L2/L3 and the current buffer; `scope="raw"` also reads raw text |
+| `memory_triage` | `mode="prep"` returns a digest and materials; `mode="commit"` applies them by digest and archives |
+
+`/memory` command: `status`, `recall`, `dream` (produce a proposal), `backup` (snapshot).
+
+Web panel (the "Memory" tab at the top of a conversation):
+
+- core instructions: edit the full L1 against its byte budget;
+- tidy now: generate a proposal and accept or discard it item by item;
+- undo last change: roll back to the previous snapshot;
+- snapshot now: manual backup;
+- knowledge: browse L2 sections and the L3 archive;
+- proposals, buffer stream, advanced settings: review proposals and buffer records, tune thresholds and cooldown.
+
+## Where the data lives
+
+Everything is under `<workspace>/memory/`: plain Markdown, no database, no external service, no network calls.
+
+- `memory/backups/<timestamp>/`: full snapshot, restorable from the panel ("undo last change" or the backup list);
+- `memory/buffer/`: JSONL buffer waiting to be distilled;
+- `memory/.last-dream`: time and counts of the last tidy-up.
+
+Uninstalling the plugin keeps the files; only deleting the workspace removes them.
+
+## Command line
+
+Usable without the plugin via the bundled standalone CLI:
+
+```
+node src/cli.mjs status --root <workspace>
+node src/cli.mjs recall --root <workspace> <keyword>
+node src/cli.mjs append --root <workspace> <one line>
+node src/cli.mjs backup --root <workspace>
+node src/cli.mjs dream --root <workspace>
+```
+
+The plain-file edition copies `mem.mjs` and `archive.mjs` into `memory/scripts/`, runnable without the plugin.
+
+## Measured
+
+Machine: Windows 11, DSH 0.2.x, DeepSeek-V4.1-Flash.
+
+- After warm-up: 137–290 input tokens per turn, 98.7–99.4% cache hit
+- Whole session: 95.6% (first two turns are cold)
+- Baseline without the plugin: 96 sessions, 99.0% hit
+- Regression: 31 suites, 544 assertions, all passing; chaos: 11 rounds, 90 destructive cases, 0 failures
+
+## What it does not do
+
+- No semantic retrieval: keywords and synonyms, no vectors, no embeddings
+- No automatic relevance judgement: selection happens during a tidy-up turn
+- No reading of other workspaces unless `all: true` is explicit
+- No rewriting of the user's hand-written `memory/*.md` structure
+- Raw history may become unparsable if the session storage format changes
+
+## Privacy
+
+Reads only this workspace's `memory/` and session files; no network, no uploads, no external APIs. Archiving scans the current workspace by default; cross-workspace scanning must be enabled explicitly.
+
+## License
+
+MIT. Author: Steve ([github.com/him-steve](https://github.com/him-steve))

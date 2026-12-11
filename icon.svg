@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#12161f"/>
+  <!-- L1: 最上面一层，最亮，表示每轮都读 -->
+  <rect x="12" y="14" width="40" height="8" rx="3" fill="#4f8cff"/>
+  <!-- L2: 按需读 -->
+  <rect x="12" y="26" width="40" height="8" rx="3" fill="#4f8cff" opacity="0.62"/>
+  <!-- L3: 归档 -->
+  <rect x="12" y="38" width="40" height="8" rx="3" fill="#4f8cff" opacity="0.36"/>
+  <!-- RAW: 底下的原文，最暗但托住全部 -->
+  <rect x="12" y="50" width="40" height="5" rx="2.5" fill="#4f8cff" opacity="0.16"/>
+  <!-- 右侧的「检索」小点 -->
+  <circle cx="57" cy="30" r="2" fill="#7fb0ff" opacity="0.9"/>
+  <circle cx="57" cy="42" r="2" fill="#7fb0ff" opacity="0.5"/>
+</svg>

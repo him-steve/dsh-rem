@@ -1,0 +1,11 @@
+node_modules/
+/memory/
+!/plain/memory/
+memory_backups/
+*.log
+*.lock
+.DS_Store
+HANDOFF.md
+PROJECT_NOTES.md
+tmp/
+*.bak-*

@@ -1,0 +1,18 @@
+# dsh-memory-layers 的 bundle 装配。
+#
+# 这一行把插件插进 DSH 的插件树。id 固定为 memory-layers，
+# 用户在 cordis.patch.yml 里按这个 id 改配置（比如换记忆目录名）。
+- insert:
+    - id: memory-layers
+      name: 'dsh-rem'
+      config:
+        # 记忆目录名，相对会话工作区（绝对路径亦可）。默认 memory。
+        dir: memory
+        # 可选白名单（未写的键用默认值）：
+        #   workspace            记忆根目录（绝对路径；不写则跟随会话 cwd）
+        #   extraInputs          string[]，额外素材文件（相对记忆目录）
+        #   autoApply            boolean，整理后是否自动落盘（默认 true）
+        #   autoDreamThreshold   number，缓冲达到多少条触发自动整理（默认 20）
+        #   autoDreamCooldownMs  number，两次自动整理的最小间隔毫秒（默认 600000）
+        #   apiBase / model / apiKeyEnv  LLM 接入参数
+        # 旧版的 archiveEveryHours 已删除：它没有消费者，插件运行时不写 L3_RAW。

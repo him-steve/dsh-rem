@@ -1,0 +1,69 @@
+{
+  "name": "dsh-rem",
+  "version": "0.2.0",
+  "scripts": {
+    "make-plain": "node tools/make-plain.mjs",
+    "test": "node test/run-all.mjs",
+    "chaos": "node test/chaos/run-all.mjs"
+  },
+  "description": "分层记忆：L1 常驻、L2 按需、L3 归档、原文兜底。文件是本体，插件只是壳。",
+  "author": "Steve (https://github.com/him-steve)",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "memory",
+    "context",
+    "agent-memory"
+  ],
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./core/mem": "./core/mem.mjs",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./core/archive": "./core/archive.mjs"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "templates",
+    "presets",
+    "plain",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "core",
+    "src"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.2.0-rc.2": "compatible",
+        "0.2.1-rc.2": "compatible",
+        "0.2.2-rc.5": "compatible"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/him-steve/dsh-rem.git"
+  }
+}
