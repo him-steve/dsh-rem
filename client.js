@@ -246,6 +246,12 @@ window.__ModuleLoader__.load({
       const [confirmUndo, setConfirmUndo] = useState(false)
       const [busy, setBusy] = useState('')
       const [report, setReport] = useState(null)
+      const [onboard, setOnboard] = useState(null)
+      useEffect(() => {
+        let alive = true
+        api('onboard').then((r) => { if (alive) setOnboard(r) }).catch(() => {})
+        return () => { alive = false }
+      }, [])
       const l1 = st.l1 || {}
       const limit = l1.limit || 1800
       const used = l1.budget || 0
@@ -265,6 +271,14 @@ window.__ModuleLoader__.load({
       const act = async (name, fn) => {
         setBusy(name)
         try { const r = await fn(); await reload(); return r } catch (e) { say(String((e && e.message) || e), 'error') } finally { setBusy('') }
+      }
+
+      const runOnboard = async () => {
+        const r = await act('onboard', () => api('onboard', { method: 'POST', body: { maxSessions: 5 } }))
+        if (r) {
+          setOnboard(r)
+          say('已导入 ' + r.imported + ' 个历史会话' + (r.remaining ? '，剩余 ' + r.remaining + ' 个' : '，历史会话已全部导入'))
+        }
       }
 
       const bigBtn = (key, icon, title, sub, onClick, disabled) => h('button', {
@@ -325,6 +339,16 @@ window.__ModuleLoader__.load({
             const r = await act('backup', () => api('backup', { method: 'POST', body: {} }))
             if (r) say('快照完成：' + r.stamp)
           })),
+
+        // 冷启动：只在还有历史会话没导入时出现；remaining=0 时整条隐藏
+        (onboard && Number(onboard.remaining) > 0)
+          ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 10, background: 'rgba(183,148,244,.06)', border: '1px solid rgba(183,148,244,.25)', fontSize: 12, color: C.fg2 } },
+            h('span', { style: { flex: 1 } }, '发现 ' + onboard.remaining + ' 个历史会话还没导入（已导入会分批记住，不占对话上下文）'),
+            h('button', {
+              className: 'ml5-btn', disabled: busy === 'onboard', onClick: busy === 'onboard' ? undefined : runOnboard,
+              style: { padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(183,148,244,.35)', background: 'rgba(183,148,244,.12)', color: C.violet, fontSize: 12, whiteSpace: 'nowrap', opacity: busy === 'onboard' ? 0.6 : 1 },
+            }, busy === 'onboard' ? '导入中…' : '导入一批（5 个会话）'))
+          : null,
 
         // 本次整理战报：常驻到手动关闭，不靠 3 秒 Toast
         report ? h(DreamReport, { report, onClose: () => setReport(null) }) : null,

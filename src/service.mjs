@@ -3,13 +3,17 @@
  * 所有写操作都走既有引擎（快照备份、1800B 闸门、ops 熔断、L3 归档）。
  */
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import * as mem from '../core/mem.mjs'
+import * as archive from '../core/archive.mjs'
 import { memPaths, readIf, writeAtomic, ensureDir, stamp, listJsonl, readJsonl, sha256, byteLen, appendLine } from './util.mjs'
 import { snapshotBackup, acquireLock } from './store.mjs'
 import { commit, prep, writeProposal, loadExtraInputs } from './triage.mjs'
 import { listSections, applyOps, archiveEntries } from './ops.mjs'
 import { dream as dreamRun, resolveApiKey } from './dream.mjs'
+import { truncate } from './filter.mjs'
 
 export const L1_LIMIT = 1800
 const PREVIEW = 400
@@ -22,6 +26,8 @@ function listDirs(dir) {
 
 export function panelStatus(root, cfg = {}) {
   const P = p(root, cfg)
+  // 首启/首查即补骨架：只补缺失文件，绝不动老用户内容。
+  try { ensureMemoryInit(root, cfg) } catch { /* 建库失败不阻塞只读状态 */ }
   const l1Text = readIf(P.l1)
   const globalText = readIf(P.globalL1)
   const l2Text = readIf(P.l2) || ''
@@ -581,3 +587,157 @@ export function maybeAutoDream(root, cfg = {}, { force = false } = {}) {
 }
 
 export { readConfig }
+
+/* ---------- 冷启动：幂等建库 + 历史会话分批导入 ---------- */
+
+const TEMPLATE_MAP = [
+  ['L0_RECENT.md', 'l0'],
+  ['L1_CORE_MEMORY.md', 'l1'],
+  ['L2_KNOWLEDGE.md', 'l2'],
+  ['L3_ARCHIVE_MEMORY.md', 'l3'],
+  ['GLOBAL_L1.md', 'globalL1'],
+  ['recall_map.json', 'recallMap'],
+]
+
+function templateDir(cfg = {}) {
+  if (cfg.templatesDir) return path.resolve(cfg.templatesDir)
+  return path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates')
+}
+
+/**
+ * 幂等建库：只补缺失文件，绝不覆盖已有内容。
+ * 新人首装（memory/ 不存在）与老用户（文件齐全）调用都安全，可重复调用。
+ */
+export function ensureMemoryInit(root, cfg = {}) {
+  const P = p(root, cfg)
+  const tdir = templateDir(cfg)
+  const created = []
+  const existed = []
+  const missingTemplates = []
+  for (const [tpl, key] of TEMPLATE_MAP) {
+    const target = P[key]
+    if (fs.existsSync(target)) { existed.push(key); continue }
+    let body = null
+    try { body = fs.readFileSync(path.join(tdir, tpl), 'utf8') } catch { body = null }
+    if (body == null) { missingTemplates.push(tpl); continue }
+    writeAtomic(target, body)
+    created.push(key)
+  }
+  for (const d of [P.buffer, P.applied, P.proposals, P.backups, P.raw]) ensureDir(d)
+  if (!fs.existsSync(P.legacyBuffer)) fs.writeFileSync(P.legacyBuffer, '')
+  return { ok: true, dir: P.dir, created, existed, missingTemplates, initialized: created.length > 0 }
+}
+
+/** DSH 会话根目录：显式 cfg.sessionsDir 优先，其次 $DSH_HOME/sessions，最后 ~/.dsh/sessions。 */
+export function sessionsRoot(cfg = {}) {
+  if (cfg.sessionsDir) return path.resolve(cfg.sessionsDir)
+  const home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
+  return path.join(home, 'sessions')
+}
+
+const ONBOARD_TTL_MS = 15000
+const onboardCache = new Map()
+
+/**
+ * 只读盘点：当前工作区在 DSH sessions 目录下有多少历史会话尚未进台账。
+ * 结果缓存 15s，避免面板轮询反复 stat 整棵会话树。
+ */
+export function scanOnboarding(root, cfg = {}) {
+  const P = p(root, cfg)
+  const dir = sessionsRoot(cfg)
+  const key = P.dir + '|' + dir
+  const hit = onboardCache.get(key)
+  if (hit && Date.now() - hit.at < ONBOARD_TTL_MS) return hit.value
+  let value
+  try {
+    ensureMemoryInit(root, cfg)
+    const s = archive.scanState({ root, sessionsDir: dir })
+    value = { ok: true, sessionsDir: dir, found: s.found, total: s.total, remaining: s.remaining, ledger: s.ledger, scope: 'workspace' }
+  } catch (err) {
+    value = { ok: false, sessionsDir: dir, found: false, total: 0, remaining: 0, ledger: 0, error: String((err && err.message) || err) }
+  }
+  onboardCache.set(key, { at: Date.now(), value })
+  return value
+}
+
+/** 把块标题压成「用户：/助手：」正文，供导入摘要使用。 */
+function blockBody(b = '') {
+  const lines = String(b).split('\n')
+  const head = lines[0] || ''
+  const who = head.startsWith('### 用户') ? '用户：' : head.startsWith('### 助手') ? '助手：' : ''
+  return who + lines.slice(2).join('\n').trim()
+}
+
+/**
+ * 导入摘要：开篇主题 + 末尾最多 6 轮问答（含助手回答/结论），上限 1600 字符。
+ * 目的：让后续 prep/dream 能看见「这段历史最后定了什么」，而不只是第一句话。
+ */
+function importDigest(meta, blocks) {
+  const first = blocks.find((b) => b.startsWith('### 用户'))
+  const topic = truncate(blockBody(first), 260)
+  // 末尾每块单独压到 220 字符再拼，避免开篇长文把结论挤出 1600 窗口。
+  const tail = blocks.slice(-6).map((b) => truncate(blockBody(b), 220)).filter(Boolean).join('\n')
+  const head = `[历史导入] ${meta.title}｜session ${meta.sid}｜创建 ${archive.fmtTs(meta.created)}`
+  return truncate(`${head}\n主题：${topic}\n末尾：\n${tail}`, 1600)
+}
+
+/**
+ * 分批导入历史会话：每批严格最多 maxSessions 个。
+ * 每会话：完整原文追加进 L3_RAW/<日期>-<短id>.md，同时在 buffer/import.jsonl
+ * 写一条紧凑摘要（origin:'import'），后续照常走 prep → dream 流程。
+ */
+export function importBatch(root, cfg = {}, { sessionsDir, maxSessions = 5 } = {}) {
+  ensureMemoryInit(root, cfg)
+  const P = p(root, cfg)
+  const dir = sessionsDir ? path.resolve(sessionsDir) : sessionsRoot(cfg)
+  const limit = Math.max(1, Math.min(50, Number(maxSessions) || 5))
+  const led = archive.loadLedger(P.dir)
+  const own = archive.workspaceSessionsDir(dir, root)
+  const all = own ? archive.listSessionFiles(dir, own) : []
+  const pending = all.filter((it) => {
+    const e = led.sessions[it.dirId]
+    return !(e && e.archivedAt)
+  })
+  const picked = pending.slice(0, limit)
+  const imported = []
+  const skipped = []
+  const nowIso = new Date().toISOString()
+  for (const item of picked) {
+    let raw = ''
+    try { raw = archive.readSessionRaw(item.file) } catch { raw = '' }
+    const meta = raw ? archive.sessionMeta(raw, item.dirId) : { sid: item.dirId, title: '(无标题)', created: 0 }
+    const { blocks, maxSeq, lastTime } = raw ? archive.extractBlocks(raw, 0) : { blocks: [], maxSeq: 0, lastTime: '' }
+    if (!raw || !blocks.length) {
+      led.sessions[meta.sid] = { ...(led.sessions[meta.sid] || {}), archivedAt: nowIso, skipped: raw ? 'no-new-blocks' : 'unreadable' }
+      skipped.push(meta.sid)
+      continue
+    }
+    const day = new Date(meta.created || Date.now()).toISOString().slice(0, 10)
+    const short = String(meta.sid).replace(/^session-/, '').slice(0, 8)
+    const rel = `L3_RAW/${day}-${short}.md`
+    const abs = path.join(P.dir, rel)
+    const head = fs.existsSync(abs)
+      ? ''
+      : `# ${meta.title}\n\n- session: \`${meta.sid}\`\n- 创建: ${archive.fmtTs(meta.created)}\n- 来源: 历史导入\n\n`
+    ensureDir(path.dirname(abs))
+    fs.appendFileSync(abs, head + blocks.join('\n') + '\n', 'utf8')
+    led.sessions[meta.sid] = {
+      ...(led.sessions[meta.sid] || {}), lastSeq: maxSeq, lastTime, archivedAt: nowIso, file: rel, title: meta.title,
+    }
+    // 摘要 = 开篇主题 + 末尾数轮问答（含助手回答与结论），上限 1600 字符。
+    // 只取第一句会把「后来聊了什么、最后结论是什么」全丢掉，整理时等于没导。
+    const text = importDigest(meta, blocks)
+    appendLine(path.join(P.buffer, 'import.jsonl'), {
+      ts: nowIso, at: Date.now(), origin: 'import', sessionId: meta.sid, title: meta.title,
+      dedupeKey: `import:${meta.sid}`, text, user: text,
+    })
+    imported.push({ sessionId: meta.sid, file: rel, title: meta.title, turns: blocks.length })
+  }
+  archive.saveLedger(P.dir, led)
+  onboardCache.delete(P.dir + '|' + dir)
+  const after = archive.scanState({ root, sessionsDir: dir })
+  return {
+    ok: true, sessionsDir: dir, imported: imported.length, sessions: imported, skipped: skipped.length,
+    remaining: after.remaining, total: after.total, ledger: after.ledger,
+  }
+}

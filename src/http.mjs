@@ -31,6 +31,7 @@ export function createMemoryHandler({ root, cfg }) {
       const c = cfgOf()
       if (req.method === 'GET') {
         if (p === 'status') return send(res, 200, await service.panelStatus(r, c))
+        if (p === 'onboard') return send(res, 200, service.scanOnboarding(r, c))
         if (p === 'l1') return send(res, 200, await service.readL1(r, c, u.searchParams.get('which') === 'global' ? 'global' : 'l1'))
         if (p === 'sections') return send(res, 200, await service.l2Sections(r, c))
         if (p === 'buffer') return send(res, 200, await service.listBuffer(r, c))
@@ -60,6 +61,10 @@ export function createMemoryHandler({ root, cfg }) {
         if (p === 'proposals/apply') return send(res, 200, await service.applyProposal(r, c, body))
         if (p === 'proposals/discard') return send(res, 200, await service.discardProposal(r, c, body))
         if (p === 'dream') return send(res, 200, await service.createProposal(r, c))
+        if (p === 'onboard') {
+          // 只接受批大小；会话目录固定走 sessionsRoot()，不允许 HTTP 指定任意路径。
+          return send(res, 200, service.importBatch(r, c, { maxSessions: body.maxSessions }))
+        }
         if (p === 'backup') return send(res, 200, await service.snapshotNow(r, c))
         if (p === 'undo-last') return send(res, 200, await service.undoLast(r, c))
         if (p === 'archive-l2') return send(res, 200, await service.archiveL2(r, c, body))

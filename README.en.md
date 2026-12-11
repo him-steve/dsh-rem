@@ -8,6 +8,12 @@ Layered memory for DSH: a few Markdown files in the workspace, about 1.4 KB inje
 [![license](https://img.shields.io/github/license/him-steve/dsh-rem?label=license)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.x-4d6bfe)](https://github.com/deepseek-ai)
 
+## New in v0.3.0 (2026-12-11)
+
+- **Idempotent cold start**: a fresh workspace gets L0/L1/L2/L3/GLOBAL_L1/recall_map.json from bundled templates on first load, first tool call, or first panel open. Existing files are never overwritten.
+- **Batched history import**: if you had many DSH sessions before installing, the panel shows a hint only when unimported sessions remain. One click imports 5 sessions: raw transcript into `L3_RAW/`, one compact summary per session into the buffer, then the normal dream flow files facts into L2.
+- Import progress reuses `core/archive.mjs`'s `_ledger.json`, so it resumes across batches and never scans everything at once.
+
 ## Install
 
 Plugin:
@@ -19,7 +25,7 @@ dsh web
 
 Or ask the AI inside DSH to install `github:him-steve/dsh-rem`, or search `dsh-rem` in the plugin market.
 
-Plain-file edition (no plugin): download [`dsh-rem-v0.2.0-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.2.0/dsh-rem-v0.2.0-plain.zip) and send the archive to an AI with:
+Plain-file edition (no plugin): download [`dsh-rem-v0.3.0-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.0/dsh-rem-v0.3.0-plain.zip) and send the archive to an AI with:
 
 > Follow the "AI auto-install protocol" in `README.md` and install this memory into the current workspace.
 

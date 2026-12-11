@@ -50,7 +50,7 @@ export function prep(root, cfg = {}) {
     `手动 ${m.manual.length} 条 · 自动 ${m.auto.length} 条 · 旧缓冲 ${m.legacyLines.length} 行 · 额外输入 ${extraCount} 行`,
     '',
     ...m.manual.map((r) => `- [manual] ${r.user ?? r.text ?? ''}`),
-    ...recentAuto(m.auto).map((r) => `- [auto ${String(r.sessionId || '').slice(0, 12)}#${r.seq}] ${clip(r.user, AUTO_FIELD_MAX)}${r.assistant ? ' | ' + clip(r.assistant, AUTO_FIELD_MAX) : ''}`),
+    ...recentAuto(m.auto).map((r) => `- [auto ${String(r.sessionId || '').slice(0, 12)}${r.seq ? '#' + r.seq : ''}] ${clip(r.user ?? r.text ?? '', AUTO_FIELD_MAX)}${r.assistant ? ' | ' + clip(r.assistant, AUTO_FIELD_MAX) : ''}`),
     ...m.legacyLines.slice(0, 30).map((l) => `- [legacy] ${l}`.slice(0, 300)),
     ...m.extras.flatMap((x) => x.lines.slice(0, 30).map((l) => `- [extra:${x.file}] ${l}`.slice(0, 300))),
   ]

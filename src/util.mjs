@@ -22,6 +22,7 @@ export function memPaths(root, cfg = {}) {
     l3: path.join(dir, 'L3_ARCHIVE_MEMORY.md'),
     raw: path.join(dir, 'L3_RAW'),
     globalL1: path.join(dir, 'GLOBAL_L1_CORE.md'),
+    recallMap: path.join(dir, 'recall_map.json'),
     legacyBuffer: path.join(dir, 'temp_new_memory.log'),
     buffer: path.join(dir, 'buffer'),
     state: path.join(dir, 'buffer', '.state'),

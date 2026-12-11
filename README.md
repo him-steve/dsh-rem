@@ -8,6 +8,12 @@
 [![license](https://img.shields.io/github/license/him-steve/dsh-rem?label=license)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.x-4d6bfe)](https://github.com/deepseek-ai)
 
+## v0.3.0 新增（2026-12-11）
+
+- **冷启动自动建库**：新工作区首次加载、首次调用工具或打开面板时，自动从内置模板补齐 L0/L1/L2/L3/GLOBAL_L1/recall_map.json；已有文件绝不覆盖，老用户无感。
+- **历史会话分批导入**：装了插件才发现「以前聊过很多」也不慌。面板只在检测到未导入会话时显示提示条，点一次导入 5 个会话：原文进 `L3_RAW/`，每个会话一条紧凑摘要进缓冲，随后照常整理进 L2。
+- 导入台账复用 `core/archive.mjs` 的 `_ledger.json`，可随时续传；一次一批，不一次性扫爆内存或 token。
+
 ## 装
 
 插件版：
@@ -19,7 +25,7 @@ dsh web
 
 或在 DSH 里让 AI 安装 `github:him-steve/dsh-rem`，或在插件市场搜索 `dsh-rem`。
 
-文件版（不需要插件）：下载 [`dsh-rem-v0.2.0-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.2.0/dsh-rem-v0.2.0-plain.zip)，把压缩包直接发给 AI，附一句：
+文件版（不需要插件）：下载 [`dsh-rem-v0.3.0-plain.zip`](https://github.com/him-steve/dsh-rem/releases/download/v0.3.0/dsh-rem-v0.3.0-plain.zip)，把压缩包直接发给 AI，附一句：
 
 > 按 `README.md` 的「AI 自动接入规范」把这套记忆装到当前工作区。
 

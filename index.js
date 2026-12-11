@@ -36,6 +36,11 @@ function rootOf(args, exec) {
   return cwd ? path.resolve(cwd) : null
 }
 
+/** 幂等补骨架：首次装插件、首次工具调用、首次面板 status 都会走到这里。 */
+function warm(root) {
+  try { service.ensureMemoryInit(root, CFG) } catch { /* skeleton best-effort */ }
+}
+
 const defineTool = (definition) => ({
   output: {
     schema: { type: 'string' },
@@ -59,6 +64,7 @@ const recallTool = defineTool({
   async execute(args, exec) {
     const root = rootOf(args, exec)
     if (!root) return '无法确定工作区：请在参数里显式传 root（绝对路径）。'
+    warm(root)
     const result = layerRecall({ root, cfg: CFG, query: String(args.query || ''), scope: args.scope === 'raw' ? 'raw' : 'hot', limit: Number(args.limit) || 40 })
     return JSON.stringify(result, null, 2)
   },
@@ -78,6 +84,7 @@ const appendTool = defineTool({
   async execute(args, exec) {
     const root = rootOf(args, exec)
     if (!root) return '无法确定工作区：请在参数里显式传 root（绝对路径）。'
+    warm(root)
     return JSON.stringify(layerAppend({ root, cfg: CFG, text: String(args.text || ''), tags: Array.isArray(args.tags) ? args.tags : [] }), null, 2)
   },
 })
@@ -89,6 +96,7 @@ const statusTool = defineTool({
   async execute(_args, exec) {
     const root = rootOf({}, exec)
     if (!root) return '无法确定工作区。'
+    warm(root)
     return JSON.stringify(layerStatus(root, CFG), null, 2)
   },
 })
@@ -110,6 +118,7 @@ const triageTool = defineTool({
   async execute(args, exec) {
     const root = rootOf(args, exec)
     if (!root) return '无法确定工作区。'
+    warm(root)
     if (args.mode === 'commit') {
       try {
         const result = triage.commit({ root, cfg: CFG, digest: String(args.digest || ''), l2Append: Array.isArray(args.l2Append) ? args.l2Append : [], l3Append: Array.isArray(args.l3Append) ? args.l3Append : [], force: args.force === true })
@@ -189,6 +198,7 @@ export function apply(ctx, config) {
       const cwd = session?.header?.cwd
       if (cwd) LAST_CWD = path.resolve(cwd)
       if (!cwd) return
+      warm(cwd)
       const P = memPaths(cwd, CFG)
       const NL = String.fromCharCode(10, 10)
       const readL1 = () => [readIf(P.globalL1), readIf(P.l1)].filter(Boolean).join(NL)
